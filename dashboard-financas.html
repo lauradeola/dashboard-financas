@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meu Dinheiro · Dashboard de finanças pessoais</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&family=Sora:wght@500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--ink:#0E1B2C;--paper:#F3F5F7;--line:#D9DFE6;--in:#1F8A5B;--out:#C8374D;--navy:#12355B;--mute:#5B6877}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 'IBM Plex Sans',system-ui,sans-serif}
+h1,h2,.big{font-family:Sora,system-ui,sans-serif;margin:0}
+.wrap{max-width:1080px;margin:0 auto;padding:32px 20px 64px}
+header p{color:var(--mute);max-width:60ch;margin:8px 0 28px}
+h1{font-size:clamp(28px,5vw,44px);letter-spacing:-.02em}
+h2{font-size:18px}
+.drop{border:2px dashed var(--navy);border-radius:12px;padding:48px 24px;text-align:center;background:#fff}
+.drop.over{background:#E6EEF7}
+.drop p{margin:0 0 16px}
+.hint{color:var(--mute);font-size:14px;margin-top:16px!important}
+button,.btn{font:500 15px 'IBM Plex Sans',sans-serif;border-radius:8px;padding:10px 18px;cursor:pointer;border:1px solid var(--navy);background:var(--navy);color:#fff;display:inline-block}
+button.ghost{background:transparent;color:var(--navy)}
+button:focus-visible,.btn:focus-within,select:focus-visible{outline:3px solid #7AA7DA;outline-offset:2px}
+.msg{margin:16px 0;padding:12px 16px;border-radius:8px;background:#FDECEF;color:#7A1626}
+.note{margin:0 0 16px;padding:10px 14px;border-radius:8px;background:#E6EEF7;color:var(--navy);font-size:14px}
+.strip{display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:20px}
+.strip div{padding:20px 24px}
+.strip div+div{border-left:1px solid var(--line)}
+.strip span{color:var(--mute);font-size:14px}
+.big{display:block;font-size:clamp(22px,3.6vw,34px);font-weight:700;margin-top:4px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:1fr 1.2fr;gap:20px;margin-bottom:20px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px}
+.cv{position:relative;height:320px;margin-top:12px}
+.top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.top h2{margin-right:auto}
+select{font:15px 'IBM Plex Sans',sans-serif;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--ink)}
+.tw{overflow-x:auto;max-height:520px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;color:var(--mute);padding:8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff}
+td{padding:8px;border-bottom:1px solid #EEF1F4}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th.n{text-align:right}
+.neg{color:var(--out)}.pos{color:var(--in)}
+@media(max-width:760px){.grid{grid-template-columns:1fr}.strip{grid-template-columns:1fr}.strip div+div{border-left:0;border-top:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Meu Dinheiro</h1>
+  <p>Importe o extrato do seu banco em CSV e veja para onde o dinheiro está indo. Tudo roda no seu navegador: nenhum dado sai do seu computador.</p>
+</header>
+
+<section id="drop" class="drop">
+  <p><strong>Arraste o arquivo CSV aqui</strong></p>
+  <label class="btn">Escolher arquivo<input type="file" id="file" accept=".csv,.txt" hidden></label>
+  <button class="ghost" id="demo">Usar dados de exemplo</button>
+  <p class="hint">O CSV precisa ter colunas de data, descrição e valor. Compras são valores negativos.</p>
+  <div id="msg" role="alert"></div>
+</section>
+
+<div id="app" hidden>
+  <div id="note"></div>
+  <section class="strip" aria-label="Resumo">
+    <div><span>Entradas</span><b class="big" id="kin" style="color:var(--in)"></b></div>
+    <div><span>Saídas</span><b class="big" id="kout" style="color:var(--out)"></b></div>
+    <div><span id="klbl">Saldo</span><b class="big" id="kbal"></b></div>
+  </section>
+  <section class="grid">
+    <div class="panel"><h2>Para onde foi o dinheiro</h2><div class="cv"><canvas id="c1"></canvas></div></div>
+    <div class="panel"><h2>Entradas e saídas por mês</h2><div class="cv"><canvas id="c2"></canvas></div></div>
+  </section>
+  <section class="panel">
+    <div class="top">
+      <h2>Lançamentos</h2>
+      <label>Categoria <select id="flt"></select></label>
+      <button class="ghost" id="again">Importar outro arquivo</button>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Data</th><th>Descrição</th><th>Categoria</th><th class="n">Valor</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table></div>
+  </section>
+</div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const norm = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const brl = n => n.toLocaleString('pt-BR', {style:'currency', currency:'BRL'});
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Palavras-chave de cada categoria: edite à vontade.
+const KW = {
+  'Alimentação': ['ifood','restaurante','padaria','lanchonete','mercado','supermercado','atacadao','assai','carrefour','pizza','burger','cafe','acai','sushi'],
+  'Transporte': ['uber','99app','99 pop','posto','combustivel','gasolina','estacionamento','metro','onibus','pedagio','sem parar'],
+  'Moradia': ['aluguel','condominio','neoenergia','energia','caesb','agua','internet','vivo fibra','claro'],
+  'Lazer': ['netflix','spotify','cinema','steam','disney','prime video','hbo','youtube','ingresso','playstation'],
+  'Saúde': ['farmacia','drogasil','droga','consulta','clinica','hospital','laboratorio','plano de saude','academia','smart fit'],
+  'Educação': ['ceub','faculdade','curso','udemy','livraria','mensalidade','alura'],
+  'Compras': ['amazon','shopee','mercado livre','magalu','americanas','shein','renner','zara','aliexpress']
+};
+const COLORS = {'Alimentação':'#F2A33A','Transporte':'#3E7CB1','Moradia':'#5B4B8A','Lazer':'#C8374D','Saúde':'#2A9D8F','Educação':'#8AB17D','Compras':'#E26D5A','Outros':'#9AA5B1','Renda':'#1F8A5B'};
+const ALL = Object.keys(COLORS);
+
+let tx = [], rules = {}, filter = 'Todas', charts = {};
+try { rules = JSON.parse(localStorage.getItem('md-rules') || '{}'); } catch (e) {}
+
+function categorize(t) {
+  const d = norm(t.desc);
+  if (rules[d]) return rules[d];
+  if (t.val > 0) return 'Renda';
+  for (const c in KW) if (KW[c].some(k => d.includes(k))) return c;
+  return 'Outros';
+}
+
+// ---------- leitura do CSV ----------
+function parseCSV(text) {
+  text = text.replace(/^\uFEFF/, '');
+  const first = text.split(/\r?\n/)[0];
+  const d = first.includes('\t') ? '\t' : (first.split(';').length > first.split(',').length ? ';' : ',');
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === d) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i+1] === '\n') i++;
+      row.push(cur); cur = '';
+      if (row.some(x => x.trim())) rows.push(row);
+      row = [];
+    } else cur += c;
+  }
+  row.push(cur);
+  if (row.some(x => x.trim())) rows.push(row);
+  return rows;
+}
+
+function parseDate(s) {
+  s = String(s || '').trim();
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})/);
+  if (!m) return null;
+  const y = m[3].length === 2 ? '20' + m[3] : m[3];
+  return `${y}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
+}
+
+function parseNum(s) {
+  s = String(s || '').replace(/[R$\s]/g, '');
+  if (!/\d/.test(s)) return NaN;
+  const neg = /[-(]/.test(s);
+  s = s.replace(/[-()]/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  else if ((s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
+  const n = parseFloat(s);
+  return neg ? -n : n;
+}
+
+function detectColumns(rows) {
+  const h = rows[0].map(norm);
+  const find = re => h.findIndex(x => re.test(x));
+  let di = find(/^data|date/), vi = find(/valor|amount|quantia/), si = find(/descri|historico|lancamento|estabelec|memo|title|nome/);
+  if (di < 0 || vi < 0 || si < 0) {
+    const r = rows[1] || [];
+    di = r.findIndex(c => parseDate(c));
+    vi = r.findIndex((c, i) => i !== di && /^[-\d.,\sR$()]+$/.test(c.trim()) && /\d/.test(c));
+    let best = -1;
+    r.forEach((c, i) => { if (i !== di && i !== vi && c.length > best) { best = c.length; si = i; } });
+  }
+  return [di, vi, si];
+}
+
+function loadText(text) {
+  const msg = $('#msg'); msg.innerHTML = '';
+  const rows = parseCSV(text);
+  if (rows.length < 2) return fail('O arquivo está vazio ou tem só uma linha.');
+  const [di, vi, si] = detectColumns(rows);
+  if (di < 0 || vi < 0 || si < 0) return fail('Não encontrei as colunas de data, descrição e valor. Confira se a primeira linha tem os títulos, por exemplo: Data;Descrição;Valor.');
+  tx = rows.slice(1).map(r => {
+    const date = parseDate(r[di]), val = parseNum(r[vi]), desc = (r[si] || '').trim();
+    return date && !isNaN(val) && desc ? {date, desc, val} : null;
+  }).filter(Boolean);
+  if (!tx.length) return fail('Li o arquivo, mas nenhuma linha tinha data, descrição e valor válidos.');
+  let note = '';
+  if (tx.every(t => t.val >= 0)) {
+    tx.forEach(t => t.val = -t.val);
+    note = 'Nenhum valor negativo foi encontrado, então tratei todas as linhas como gastos (comum em fatura de cartão).';
+  }
+  $('#note').innerHTML = note ? `<p class="note">${note}</p>` : '';
+  filter = 'Todas';
+  render();
+}
+
+function fail(text) { $('#msg').innerHTML = `<p class="msg">${text}</p>`; }
+
+// ---------- tela ----------
+function render() {
+  tx.forEach(t => t.cat = categorize(t));
+  $('#drop').hidden = true; $('#app').hidden = false;
+
+  const inc = tx.filter(t => t.val > 0).reduce((a, t) => a + t.val, 0);
+  const out = -tx.filter(t => t.val < 0).reduce((a, t) => a + t.val, 0);
+  const bal = inc - out;
+  $('#kin').textContent = brl(inc);
+  $('#kout').textContent = brl(out);
+  $('#kbal').textContent = brl(bal);
+  $('#kbal').style.color = bal >= 0 ? 'var(--in)' : 'var(--out)';
+
+  Chart.defaults.font.family = "'IBM Plex Sans', system-ui, sans-serif";
+  Chart.defaults.color = '#5B6877';
+  Object.values(charts).forEach(c => c.destroy());
+
+  const by = {};
+  tx.filter(t => t.val < 0).forEach(t => by[t.cat] = (by[t.cat] || 0) - t.val);
+  const entries = Object.entries(by).sort((a, b) => b[1] - a[1]);
+  charts.c1 = new Chart($('#c1'), {
+    type: 'doughnut',
+    data: {labels: entries.map(e => e[0]), datasets: [{data: entries.map(e => e[1]), backgroundColor: entries.map(e => COLORS[e[0]] || '#9AA5B1'), borderWidth: 2, borderColor: '#fff'}]},
+    options: {
+      maintainAspectRatio: false, cutout: '62%',
+      plugins: {legend: {position: 'bottom'}, tooltip: {callbacks: {label: c => ` ${c.label}: ${brl(c.parsed)} (${(c.parsed / out * 100).toFixed(0)}%)`}}},
+      onClick: (e, els) => { if (els.length) { filter = entries[els[0].index][0]; fillFilter(); rows(); } }
+    }
+  });
+
+  const mo = {};
+  tx.forEach(t => { const k = t.date.slice(0, 7); mo[k] = mo[k] || [0, 0]; t.val > 0 ? mo[k][0] += t.val : mo[k][1] -= t.val; });
+  const ks = Object.keys(mo).sort();
+  const lbl = k => new Date(+k.slice(0, 4), +k.slice(5) - 1).toLocaleDateString('pt-BR', {month: 'short', year: '2-digit'});
+  charts.c2 = new Chart($('#c2'), {
+    type: 'bar',
+    data: {labels: ks.map(lbl), datasets: [
+      {label: 'Entradas', data: ks.map(k => mo[k][0]), backgroundColor: '#1F8A5B', borderRadius: 4},
+      {label: 'Saídas', data: ks.map(k => mo[k][1]), backgroundColor: '#C8374D', borderRadius: 4}
+    ]},
+    options: {maintainAspectRatio: false, scales: {y: {ticks: {callback: v => brl(v)}}}, plugins: {tooltip: {callbacks: {label: c => ` ${c.dataset.label}: ${brl(c.parsed.y)}`}}}}
+  });
+
+  fillFilter(); rows();
+}
+
+function fillFilter() {
+  const cats = ['Todas', ...ALL.filter(c => tx.some(t => t.cat === c))];
+  if (!cats.includes(filter)) filter = 'Todas';
+  $('#flt').innerHTML = cats.map(c => `<option${c === filter ? ' selected' : ''}>${c}</option>`).join('');
+}
+
+function rows() {
+  const list = tx.filter(t => filter === 'Todas' || t.cat === filter).sort((a, b) => b.date.localeCompare(a.date));
+  $('#tb').innerHTML = list.slice(0, 300).map(t => `<tr>
+    <td>${t.date.split('-').reverse().join('/')}</td>
+    <td>${esc(t.desc)}</td>
+    <td><select data-d="${esc(norm(t.desc))}" aria-label="Categoria de ${esc(t.desc)}">${ALL.map(c => `<option${c === t.cat ? ' selected' : ''}>${c}</option>`).join('')}</select></td>
+    <td class="n ${t.val < 0 ? 'neg' : 'pos'}">${brl(t.val)}</td></tr>`).join('')
+    || '<tr><td colspan="4">Nenhum lançamento nessa categoria.</td></tr>';
+}
+
+// ---------- eventos ----------
+$('#flt').addEventListener('change', e => { filter = e.target.value; rows(); });
+$('#tb').addEventListener('change', e => {
+  if (!e.target.dataset.d) return;
+  rules[e.target.dataset.d] = e.target.value; // lembra a escolha para descrições iguais
+  try { localStorage.setItem('md-rules', JSON.stringify(rules)); } catch (err) {}
+  render();
+});
+$('#again').addEventListener('click', () => { $('#app').hidden = true; $('#drop').hidden = false; $('#file').value = ''; });
+
+function readFile(f) {
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    let t = new TextDecoder('utf-8').decode(r.result);
+    if (t.includes('\uFFFD')) t = new TextDecoder('windows-1252').decode(r.result); // extratos antigos em latin1
+    loadText(t);
+  };
+  r.readAsArrayBuffer(f);
+}
+$('#file').addEventListener('change', e => readFile(e.target.files[0]));
+const dz = $('#drop');
+['dragover', 'dragenter'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add('over'); }));
+['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove('over'); }));
+dz.addEventListener('drop', e => readFile(e.dataTransfer.files[0]));
+
+// ---------- dados de exemplo ----------
+function sample() {
+  const base = [['Salário Empresa',5200,1],['Aluguel',-1450,5],['Condomínio',-380,6],['Neoenergia',-165,10],['Internet Vivo Fibra',-119.9,12],['Netflix',-55.9,14],['Spotify',-21.9,14],['Mensalidade CEUB',-890,8],['Uber',-23.4,3],['Uber',-31.8,11],['Uber',-18.5,19],['Posto Shell',-210,9],['iFood',-47.9,4],['iFood',-62.5,13],['iFood',-39.9,21],['Supermercado Carrefour',-312.4,7],['Supermercado Carrefour',-278.15,20],['Padaria Pão de Açúcar',-34.5,16],['Farmácia Drogasil',-86.7,15],['Amazon',-129.9,17],['Shopee',-64.2,22],['Pix recebido freelance',650,18],['Cinema',-48,23],['Academia Smart Fit',-99.9,2],['Transferência Maria',-150,24]];
+  const now = new Date(), lines = ['Data;Descrição;Valor'];
+  for (let m = 2; m >= 0; m--) base.forEach(([d, v, day]) => {
+    const dt = new Date(now.getFullYear(), now.getMonth() - m, day);
+    if (dt > now) return;
+    const val = v < 0 && ![5,6,8,12].includes(day) ? v * (1 + ((m * 7 + day) % 5 - 2) / 50) : v;
+    lines.push(`${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth() + 1).padStart(2,'0')}/${dt.getFullYear()};${d};${val.toFixed(2).replace('.', ',')}`);
+  });
+  return lines.join('\n');
+}
+$('#demo').addEventListener('click', () => loadText(sample()));
+</script>
+</body>
+</html>
